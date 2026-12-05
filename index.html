@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>تحدي تطابق المثلثات</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      font-family: 'Cairo', sans-serif;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: radial-gradient(circle at top right, #0f172a, #020617 70%);
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* خلفية هندسية متحركة خفيفة */
+    .geo-grid {
+      background-image: 
+        linear-gradient(to right, rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .diagram-box {
+      background: linear-gradient(145deg, #f8fafc, #e2e8f0);
+      border: 2px solid rgba(56, 189, 248, 0.45);
+      box-shadow: inset 0 2px 10px rgba(15, 23, 42, 0.08), 0 8px 25px rgba(0, 0, 0, 0.3);
+    }
+
+    .option-btn {
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border: 1.5px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.85);
+    }
+
+    .option-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: #38bdf8;
+      background: rgba(14, 165, 233, 0.16);
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.22);
+    }
+
+    .option-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .option-correct {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.42)) !important;
+      border-color: #10b981 !important;
+      color: #ecfdf5 !important;
+      box-shadow: 0 0 25px rgba(16, 185, 129, 0.35) !important;
+    }
+
+    .option-wrong {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.28), rgba(185, 28, 28, 0.42)) !important;
+      border-color: #ef4444 !important;
+      color: #fef2f2 !important;
+      animation: shake 0.4s ease-in-out;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .animate-pop {
+      animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .ltr-math {
+      direction: ltr;
+      display: inline-block;
+      unicode-bidi: isolate;
+      font-weight: 700;
+    }
+
+    /* شريط التقدم المتوهج */
+    .progress-glow {
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.7);
+      transition: width 0.4s ease;
+    }
+  </style>
+</head>
+<body class="geo-grid flex flex-col items-center justify-between p-3 sm:p-6">
+
+  <!-- الشريط العلوي (الإحصائيات والتحكم) -->
+  <header class="w-full max-w-4xl glass-card rounded-2xl p-3 sm:p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/30">
+        <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <polygon points="12 3 22 20 2 20" />
+          <line x1="12" y1="3" x2="12" y2="20" stroke-dasharray="2 2" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-xl font-extrabold text-white tracking-wide">تحدي تطابق المثلثات</h1>
+        <p class="text-xs text-sky-300 font-semibold">مراجعة الباب الثالث • المثلثات المتطابقة</p>
+      </div>
+    </div>
+
+    <!-- عدادات اللعب -->
+    <div id="hud-bar" class="hidden flex items-center gap-2 sm:gap-4 flex-wrap">
+      <!-- القلوب -->
+      <div id="lives-container" class="flex items-center gap-1 bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-700/80" title="المحاولات المتبقية">
+        <span class="heart text-rose-500 text-lg transition-transform">❤️</span>
+        <span class="heart text-rose-500 text-lg transition-transform">❤️</span>
+        <span class="heart text-rose-500 text-lg transition-transform">❤️</span>
+      </div>
+
+      <!-- سلسلة الانتصارات -->
+      <div class="flex items-center gap-1.5 bg-amber-500/15 border border-amber-400/30 px-3 py-1.5 rounded-xl">
+        <span class="text-amber-400 text-base">🔥</span>
+        <span id="streak-display" class="text-amber-300 font-extrabold text-sm sm:text-base">0x</span>
+      </div>
+
+      <!-- النقاط -->
+      <div class="flex items-center gap-1.5 bg-sky-500/15 border border-sky-400/30 px-3.5 py-1.5 rounded-xl">
+        <span class="text-sky-400 text-sm font-bold">النقاط:</span>
+        <span id="score-display" class="text-white font-black text-base sm:text-lg">0</span>
+      </div>
+    </div>
+
+    <!-- أزرار الصوت والعودة -->
+    <div class="flex items-center gap-2">
+      <button id="sound-toggle" onclick="toggleSound()" class="p-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-sky-300 transition" title="تشغيل/كتم الصوت">
+        <span id="sound-icon" class="text-lg">🔊</span>
+      </button>
+      <button id="home-btn" onclick="goHome()" class="hidden px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-slate-200 text-xs sm:text-sm font-bold transition">
+        القائمة
+      </button>
+    </div>
+  </header>
+
+  <!-- الحاوية الرئيسية -->
+  <main class="w-full max-w-4xl flex-1 flex flex-col justify-center">
+
+    <!-- 1. شاشة البداية واختيار المرحلة -->
+    <section id="start-screen" class="glass-card rounded-3xl p-6 sm:p-10 text-center animate-pop">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-sky-500/15 border border-sky-400/30 text-sky-300 text-xs sm:text-sm font-bold mb-4">
+        <span>📐</span>
+        <span>تدريب تفاعلي شامل بأشكال هندسية دقيقة</span>
+      </div>
+      <h2 class="text-2xl sm:text-4xl font-black text-white mb-3 leading-tight">
+        هل أنت مستعد لإتقان <span class="text-transparent bg-clip-text bg-gradient-to-l from-sky-400 to-emerald-400">تطابق المثلثات</span>؟
+      </h2>
+      <p class="text-slate-300 text-sm sm:text-base max-w-2xl mx-auto mb-8 leading-relaxed">
+        اختبر معلوماتك في زوايا المثلثات، مسلمات التطابق (<span class="ltr-math text-sky-300">SSS, SAS, ASA, AAS</span>)، المثلثات المتطابقة الضلعين، والبرهان الإحداثي من خلال مرحلتين مليئتين بالتحدي!
+      </p>
+
+      <!-- بطاقات اختيار المرحلة -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 text-right">
+        <!-- المرحلة 1 -->
+        <button onclick="startGame('mcq')" class="group relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br from-slate-800/90 to-slate-900 border-2 border-sky-500/30 hover:border-sky-400 transition-all text-right flex flex-col justify-between shadow-lg hover:shadow-sky-500/20">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-extrabold">المرحلة الأولى</span>
+              <span class="text-2xl group-hover:scale-110 transition-transform">🎯</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white mb-1.5">تحدي الاختيار من متعدد</h3>
+            <p class="text-xs text-slate-400 leading-relaxed mb-4">18 مسألة هندسية مرسومة بدقة تشمل الزوايا، المسلمات، والإحداثيات.</p>
+          </div>
+          <div class="w-full py-2.5 rounded-xl bg-sky-500 group-hover:bg-sky-400 text-slate-950 font-extrabold text-sm text-center transition">
+            ابدأ المرحلة الأولى ←
+          </div>
+        </button>
+
+        <!-- المرحلة 2 -->
+        <button onclick="startGame('tf')" class="group relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br from-slate-800/90 to-slate-900 border-2 border-emerald-500/30 hover:border-emerald-400 transition-all text-right flex flex-col justify-between shadow-lg hover:shadow-emerald-500/20">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-3 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-extrabold">المرحلة الثانية</span>
+              <span class="text-2xl group-hover:scale-110 transition-transform">⚡</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white mb-1.5">تحدي الصح والخطأ السريع</h3>
+            <p class="text-xs text-slate-400 leading-relaxed mb-4">10 عبارات ونظريات هندسية تختبر دقة فهمك للخصائص والمسلمات.</p>
+          </div>
+          <div class="w-full py-2.5 rounded-xl bg-emerald-500 group-hover:bg-emerald-400 text-slate-950 font-extrabold text-sm text-center transition">
+            ابدأ المرحلة الثانية ←
+          </div>
+        </button>
+
+        <!-- التحدي الشامل -->
+        <button onclick="startGame('all')" class="group relative overflow-hidden rounded-2xl p-5 bg-gradient-to-br from-indigo-900/70 to-slate-900 border-2 border-amber-400/40 hover:border-amber-400 transition-all text-right flex flex-col justify-between shadow-lg hover:shadow-amber-500/20">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-300 text-xs font-extrabold">التحدي الشامل</span>
+              <span class="text-2xl group-hover:scale-110 transition-transform">🏆</span>
+            </div>
+            <h3 class="text-lg font-extrabold text-white mb-1.5">ماراثون المراجعة الكاملة</h3>
+            <p class="text-xs text-slate-300 leading-relaxed mb-4">جميع أسئلة الورقة (28 سؤالاً) متدرجة الصعوبة لتحقيق أعلى رقم قياسي!</p>
+          </div>
+          <div class="w-full py-2.5 rounded-xl bg-gradient-to-l from-amber-400 to-orange-500 group-hover:brightness-110 text-slate-950 font-black text-sm text-center transition">
+            ابدأ التحدي الشامل ←
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. شاشة اللعب والأسئلة -->
+    <section id="quiz-screen" class="hidden glass-card rounded-3xl p-4 sm:p-7 animate-pop">
+      <!-- شريط التقدم والعداد -->
+      <div class="mb-5">
+        <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-slate-300 mb-2">
+          <span id="stage-badge" class="px-3 py-1 rounded-lg bg-sky-500/20 text-sky-300 border border-sky-400/30">المرحلة الأولى</span>
+          <span id="question-counter" class="text-slate-200">السؤال 1 من 18</span>
+          <div class="flex items-center gap-1.5 text-amber-300">
+            <span>⏱️</span>
+            <span id="timer-display" class="ltr-math">45s</span>
+          </div>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700">
+          <div id="progress-bar" class="h-full bg-gradient-to-l from-sky-400 to-emerald-400 rounded-full progress-glow" style="width: 5%"></div>
+        </div>
+      </div>
+
+      <!-- محتوى السؤال: الشكل الهندسي + النص والخيارات -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+        <!-- حاوية الرسم الهندسي SVG -->
+        <div id="diagram-wrapper" class="lg:col-span-5 diagram-box rounded-2xl p-3 sm:p-4 flex flex-col items-center justify-center min-h-[210px] sm:min-h-[240px]">
+          <div id="svg-container" class="w-full max-w-[280px] flex items-center justify-center"></div>
+        </div>
+
+        <!-- نص السؤال والخيارات -->
+        <div id="question-content-col" class="lg:col-span-7 flex flex-col justify-between">
+          <div class="mb-4">
+            <span class="inline-block text-xs font-bold text-sky-400 mb-1" id="topic-tag">زوايا المثلثات</span>
+            <h3 id="question-text" class="text-lg sm:text-2xl font-extrabold text-white leading-relaxed">
+              نص السؤال يظهر هنا
+            </h3>
+          </div>
+
+          <!-- شبكة الخيارات -->
+          <div id="options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+            <!-- تُملأ ديناميكياً -->
+          </div>
+
+          <!-- صندوق التغذية الراجعة الفورية -->
+          <div id="feedback-box" class="hidden rounded-2xl p-3.5 sm:p-4 border transition-all">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-start gap-2.5">
+                <span id="feedback-icon" class="text-2xl mt-0.5">✅</span>
+                <div>
+                  <h4 id="feedback-title" class="font-extrabold text-sm sm:text-base">إجابة رائعة!</h4>
+                  <p id="feedback-explanation" class="text-xs sm:text-sm text-slate-200 mt-0.5 leading-relaxed">شرح القاعدة الهندسية</p>
+                </div>
+              </div>
+              <button id="next-btn" onclick="nextQuestion()" class="shrink-0 px-4 py-2.5 rounded-xl bg-white text-slate-950 hover:bg-sky-100 font-black text-xs sm:text-sm shadow-md transition">
+                التالي ←
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. شاشة النتائج النهائية -->
+    <section id="result-screen" class="hidden glass-card rounded-3xl p-6 sm:p-10 text-center animate-pop">
+      <div id="result-trophy" class="text-6xl mb-3">🏆</div>
+      <h2 id="result-title" class="text-2xl sm:text-4xl font-black text-white mb-2">أحسنت يا بطل الهندسة!</h2>
+      <p id="result-subtitle" class="text-slate-300 text-sm sm:text-base mb-6">لقد أتممت التحدي بنجاح باهر</p>
+
+      <!-- بطاقات الإحصاء -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 max-w-2xl mx-auto mb-7">
+        <div class="bg-slate-800/80 border border-sky-500/30 rounded-2xl p-3.5">
+          <div class="text-xs text-slate-400 font-bold mb-1">النقاط النهائية</div>
+          <div id="final-score" class="text-2xl sm:text-3xl font-black text-sky-400">0</div>
+        </div>
+        <div class="bg-slate-800/80 border border-emerald-500/30 rounded-2xl p-3.5">
+          <div class="text-xs text-slate-400 font-bold mb-1">نسبة الدقة</div>
+          <div id="final-accuracy" class="text-2xl sm:text-3xl font-black text-emerald-400">0%</div>
+        </div>
+        <div class="bg-slate-800/80 border border-amber-500/30 rounded-2xl p-3.5">
+          <div class="text-xs text-slate-400 font-bold mb-1">أعلى سلسلة</div>
+          <div id="final-streak" class="text-2xl sm:text-3xl font-black text-amber-400">0x</div>
+        </div>
+        <div class="bg-slate-800/80 border border-purple-500/30 rounded-2xl p-3.5">
+          <div class="text-xs text-slate-400 font-bold mb-1">الإجابات الصحيحة</div>
+          <div id="final-correct" class="text-2xl sm:text-3xl font-black text-purple-400">0/0</div>
+        </div>
+      </div>
+
+      <!-- قسم مراجعة الأخطاء (إن وجدت) -->
+      <div id="mistakes-section" class="hidden text-right max-w-2xl mx-auto mb-7 bg-slate-900/90 border border-rose-500/30 rounded-2xl p-4 max-h-60 overflow-y-auto">
+        <h3 class="text-sm font-extrabold text-rose-400 mb-3 flex items-center gap-2">
+          <span>📝</span>
+          <span>مراجعة الأسئلة التي أخطأت فيها:</span>
+        </h3>
+        <div id="mistakes-list" class="space-y-3 text-xs sm:text-sm"></div>
+      </div>
+
+      <!-- أزرار الإجراءات -->
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button onclick="restartCurrentMode()" class="px-6 py-3 rounded-xl bg-gradient-to-l from-sky-400 to-indigo-500 text-slate-950 font-black text-sm sm:text-base shadow-lg hover:brightness-110 transition">
+          إعادة نفس المرحلة 🔄
+        </button>
+        <button onclick="goHome()" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold text-sm sm:text-base transition">
+          اختيار مرحلة أخرى 🏠
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- تذييل الصفحة -->
+  <footer class="mt-4 text-center text-xs text-slate-500 font-semibold">
+    تحدي تطابق المثلثات • مراجعة الفصل الثالث (رياضيات 1-2)
+  </footer>
+
+  <script>
+    /* ==========================================================================
+       1. نظام المؤثرات الصوتية (Web Audio API بدون ملفات خارجية)
+       ========================================================================== */
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, type, duration, delay = 0, vol = 0.15) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(audioCtx.currentTime + delay);
+        osc.stop(audioCtx.currentTime + delay + duration);
+      } catch (e) {}
+    }
+
+    function playSound(event) {
+      if (event === 'correct') {
+        playTone(523.25, 'sine', 0.14, 0, 0.16);
+        playTone(659.25, 'sine', 0.14, 0.08, 0.16);
+        playTone(783.99, 'triangle', 0.25, 0.16, 0.18);
+      } else if (event === 'wrong') {
+        playTone(220, 'sawtooth', 0.18, 0, 0.14);
+        playTone(175, 'sawtooth', 0.28, 0.12, 0.14);
+      } else if (event === 'click') {
+        playTone(440, 'sine', 0.06, 0, 0.08);
+      } else if (event === 'win') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          playTone(f, 'triangle', 0.25, i * 0.1, 0.18);
+        });
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) playSound('click');
+    }
+
+    /* ==========================================================================
+       2. قاعدة بيانات الأسئلة والرسومات الهندسية (SVG)
+       ========================================================================== */
+    const mcqQuestions = [
+      {
+        id: 1,
+        stage: 'mcq',
+        topic: 'الزاوية الخارجية للمثلث',
+        text: 'أوجد قياس الزاوية <span class="ltr-math text-sky-300">m∠1</span> في الشكل المجاور:',
+        options: ['50°', '60°', '100°', '105°'],
+        correct: 2,
+        explanation: 'الزاوية ∠1 خارجية للمثلث السفلي، وقياسها يساوي مجموع الزاويتين الداخليتين البعيدتين: 50° + 50° = 100°.',
+        svg: `
+          <svg viewBox="0 0 260 190" class="w-full h-auto">
+            <!-- المثلث العلوي -->
+            <polygon points="25,95 90,20 110,95" fill="rgba(56,189,248,0.12)" stroke="#0f172a" stroke-width="2.2"/>
+            <!-- المثلث السفلي -->
+            <polygon points="110,95 215,95 130,170" fill="rgba(16,185,129,0.12)" stroke="#0f172a" stroke-width="2.2"/>
+            <!-- السهم الممتد لليمين -->
+            <line x1="215" y1="95" x2="248" y2="95" stroke="#0f172a" stroke-width="2.2"/>
+            <polyline points="240,90 248,95 240,100" fill="none" stroke="#0f172a" stroke-width="2.2"/>
+            <!-- علامات التطابق -->
+            <line x1="162" y1="89" x2="162" y2="101" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="114" y1="133" x2="126" y2="130" stroke="#e11d48" stroke-width="2.2"/>
+            <!-- قوس الزاوية الخارجية 1 -->
+            <path d="M 106,77 A 18,18 0 0,1 128,95" fill="rgba(245,158,11,0.3)" stroke="#d97706" stroke-width="2"/>
+            <text x="122" y="83" font-size="14" font-weight="bold" fill="#b45309">1</text>
+            <text x="82" y="45" font-size="13" font-weight="bold" fill="#1e293b">2</text>
+            <text x="38" y="89" font-size="13" font-weight="bold" fill="#1e293b">60°</text>
+            <text x="178" y="112" font-size="13" font-weight="bold" fill="#1e293b">50°</text>
+            <text x="131" y="154" font-size="13" font-weight="bold" fill="#1e293b">50°</text>
+          </svg>`
+      },
+      {
+        id: 2,
+        stage: 'mcq',
+        topic: 'الزاوية الخارجية للمثلث',
+        text: 'أوجد قياس الزاوية <span class="ltr-math text-sky-300">m∠4</span> في الشكل المجاور:',
+        options: ['30°', '31°', '33°', '90°'],
+        correct: 2,
+        explanation: 'الزاوية الخارجية (123°) تساوي مجموع الزاويتين البعيدتين (90° + m∠4)، إذن: 123° - 90° = 33°.',
+        svg: `
+          <svg viewBox="0 0 260 180" class="w-full h-auto">
+            <!-- المثلث -->
+            <polygon points="55,65 225,65 105,155" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.3"/>
+            <!-- الامتداد والسهم -->
+            <line x1="55" y1="65" x2="28" y2="16" stroke="#0284c7" stroke-width="2.3"/>
+            <polygon points="25,11 35,18 26,22" fill="#0284c7"/>
+            <!-- الزاوية القائمة -->
+            <polyline points="96,143 108,134 117,146" fill="none" stroke="#e11d48" stroke-width="2"/>
+            <!-- قوس الزاوية الخارجية 123 -->
+            <path d="M 46,48 A 20,20 0 0,1 75,65" fill="rgba(245,158,11,0.25)" stroke="#d97706" stroke-width="1.8"/>
+            <text x="64" y="47" font-size="14" font-weight="bold" fill="#0f172a">123°</text>
+            <text x="186" y="83" font-size="14" font-weight="bold" fill="#0f172a">4</text>
+          </svg>`
+      },
+      {
+        id: 3,
+        stage: 'mcq',
+        topic: 'زوايا المثلثات المتطابقة',
+        text: 'أوجد قياس الزاوية <span class="ltr-math text-sky-300">m∠3</span> في الشكل المجاور:',
+        options: ['38°', '40°', '52°', '90°'],
+        correct: 0,
+        explanation: 'في المثلث TYZ: m∠1 = 180° - (90° + 52°) = 38°، وبما أن ∠T قائمة فإن m∠4 = 52°، وفي △TZW يكون m∠3 = 90° - 52° = 38°.',
+        svg: `
+          <svg viewBox="0 0 260 195" class="w-full h-auto">
+            <!-- المستطيل/الشكل -->
+            <rect x="45" y="32" width="170" height="125" fill="rgba(56,189,248,0.08)" stroke="#0284c7" stroke-width="2.2"/>
+            <!-- القطر YW -->
+            <line x1="45" y1="157" x2="215" y2="32" stroke="#0284c7" stroke-width="2.2"/>
+            <!-- العمود TZ -->
+            <line x1="45" y1="32" x2="105" y2="113" stroke="#0284c7" stroke-width="2.2"/>
+            <!-- زوايا قائمة -->
+            <polyline points="45,143 59,143 59,157" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <polyline points="201,157 201,143 215,143" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <polyline points="201,32 201,46 215,46" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <polyline points="95,100 107,91 116,103" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <!-- الرؤوس -->
+            <text x="30" y="28" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">T</text>
+            <text x="220" y="28" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">W</text>
+            <text x="28" y="168" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">Y</text>
+            <text x="220" y="168" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">X</text>
+            <text x="108" y="128" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">Z</text>
+            <!-- القياسات -->
+            <text x="50" y="122" font-size="12" font-weight="bold" fill="#0f172a">52°</text>
+            <text x="76" y="150" font-size="12" font-weight="bold" fill="#0f172a">38°</text>
+            <text x="50" y="62" font-size="12" font-weight="bold" fill="#0f172a">1</text>
+            <text x="68" y="48" font-size="12" font-weight="bold" fill="#0f172a">4</text>
+            <text x="180" y="48" font-size="12" font-weight="bold" fill="#b45309">3</text>
+            <text x="202" y="65" font-size="12" font-weight="bold" fill="#0f172a">2</text>
+          </svg>`
+      },
+      {
+        id: 4,
+        stage: 'mcq',
+        topic: 'مسلمات تطابق المثلثات',
+        text: 'في الشكل المجاور إذا كانت <span class="ltr-math text-sky-300">AB ∥ CD</span> و <span class="ltr-math text-sky-300">AB ≅ CD</span>، فما المسلمة التي تثبت أن <span class="ltr-math text-sky-300">△ABC ≅ △DCB</span>؟',
+        options: ['مسلمة SSS', 'مسلمة SAS', 'مسلمة ASA', 'مسلمة AAS'],
+        correct: 1,
+        explanation: 'بما أن AB ∥ CD فالزاويتان المتبادلتان داخلياً ∠ABC ≅ ∠DCB، ومع AB ≅ CD والضلع المشترك BC ≅ BC يتحقق التطابق بـ SAS.',
+        svg: `
+          <svg viewBox="0 0 260 175" class="w-full h-auto">
+            <!-- الأضلاع -->
+            <polygon points="45,42 165,42 100,132" fill="rgba(56,189,248,0.12)" stroke="#1e293b" stroke-width="2.3"/>
+            <polygon points="165,42 220,132 100,132" fill="rgba(16,185,129,0.12)" stroke="#1e293b" stroke-width="2.3"/>
+            <!-- أسهم التوازي -->
+            <polyline points="100,36 108,42 100,48" fill="none" stroke="#0284c7" stroke-width="2.3"/>
+            <polyline points="155,126 163,132 155,138" fill="none" stroke="#0284c7" stroke-width="2.3"/>
+            <!-- علامات التطابق -->
+            <line x1="88" y1="36" x2="88" y2="48" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="143" y1="126" x2="143" y2="138" stroke="#e11d48" stroke-width="2.2"/>
+            <!-- النقاط والتسميات -->
+            <circle cx="45" cy="42" r="4" fill="#3b82f6"/>
+            <circle cx="165" cy="42" r="4" fill="#3b82f6"/>
+            <circle cx="100" cy="132" r="4" fill="#3b82f6"/>
+            <circle cx="220" cy="132" r="4" fill="#3b82f6"/>
+            <text x="38" y="30" font-size="14" font-weight="bold" fill="#2563eb">A</text>
+            <text x="165" y="30" font-size="14" font-weight="bold" fill="#2563eb">B</text>
+            <text x="90" y="152" font-size="14" font-weight="bold" fill="#2563eb">C</text>
+            <text x="222" y="152" font-size="14" font-weight="bold" fill="#2563eb">D</text>
+          </svg>`
+      },
+      {
+        id: 5,
+        stage: 'mcq',
+        topic: 'شروط تطابق المثلثات',
+        text: 'في الشكل المجاور ما المعلومة الإضافية التي يمكن استعمالها لإثبات أن <span class="ltr-math text-sky-300">△BEC ≅ △ADC</span>؟',
+        options: [
+          '<span class="ltr-math">∠D ≅ ∠E</span>',
+          '<span class="ltr-math">C</span> نقطة المنتصف لـ <span class="ltr-math">AE</span> و <span class="ltr-math">BD</span>',
+          '<span class="ltr-math">AD ≅ BE</span>',
+          '<span class="ltr-math">AD ≅ BC</span>'
+        ],
+        correct: 1,
+        explanation: 'وجود C في منتصف AE و BD يعطي ضلعين متطابقين (AC ≅ EC و DC ≅ BC) مع الزاويتين المتقابلتين بالرأس عند C، فيتحقق SAS.',
+        svg: `
+          <svg viewBox="0 0 260 165" class="w-full h-auto">
+            <polygon points="45,40 45,125 130,82.5" fill="rgba(56,189,248,0.12)" stroke="#1e293b" stroke-width="2.3"/>
+            <polygon points="215,40 215,125 130,82.5" fill="rgba(16,185,129,0.12)" stroke="#1e293b" stroke-width="2.3"/>
+            <circle cx="45" cy="40" r="4" fill="#1e293b"/>
+            <circle cx="45" cy="125" r="4" fill="#1e293b"/>
+            <circle cx="130" cy="82.5" r="4.5" fill="#e11d48"/>
+            <circle cx="215" cy="40" r="4" fill="#1e293b"/>
+            <circle cx="215" cy="125" r="4" fill="#1e293b"/>
+            <text x="38" y="29" font-size="14" font-weight="bold" fill="#0f172a">B</text>
+            <text x="38" y="144" font-size="14" font-weight="bold" fill="#0f172a">E</text>
+            <text x="125" y="68" font-size="14" font-weight="bold" fill="#e11d48">C</text>
+            <text x="212" y="29" font-size="14" font-weight="bold" fill="#0f172a">A</text>
+            <text x="212" y="144" font-size="14" font-weight="bold" fill="#0f172a">D</text>
+          </svg>`
+      },
+      {
+        id: 6,
+        stage: 'mcq',
+        topic: 'مسلمات تطابق المثلثات',
+        text: 'يمكن إثبات أن <span class="ltr-math text-sky-300">△ABD ≅ △ECD</span> باستعمال:',
+        options: ['مسلمة SSS', 'مسلمة SAS', 'مسلمة ASA', 'نظرية AAS'],
+        correct: 0,
+        explanation: 'جميع الأضلاع الثلاثة المتناظرة عليها علامات التطابق (شرطة، شرطتان، ثلاث شرطات)، لذا يتطابق المثلثان بمسلمة SSS.',
+        svg: `
+          <svg viewBox="0 0 260 175" class="w-full h-auto">
+            <polygon points="40,35 40,135 130,135" fill="rgba(56,189,248,0.12)" stroke="#1e293b" stroke-width="2.3"/>
+            <polygon points="220,35 220,135 130,135" fill="rgba(16,185,129,0.12)" stroke="#1e293b" stroke-width="2.3"/>
+            <!-- شرطة واحدة -->
+            <line x1="33" y1="85" x2="47" y2="85" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="213" y1="85" x2="227" y2="85" stroke="#e11d48" stroke-width="2.2"/>
+            <!-- شرطتان -->
+            <line x1="78" y1="89" x2="88" y2="79" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="83" y1="94" x2="93" y2="84" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="172" y1="79" x2="182" y2="89" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="167" y1="84" x2="177" y2="94" stroke="#e11d48" stroke-width="2.2"/>
+            <!-- 3 شرطات -->
+            <line x1="80" y1="128" x2="80" y2="142" stroke="#e11d48" stroke-width="2"/>
+            <line x1="85" y1="128" x2="85" y2="142" stroke="#e11d48" stroke-width="2"/>
+            <line x1="90" y1="128" x2="90" y2="142" stroke="#e11d48" stroke-width="2"/>
+            <line x1="170" y1="128" x2="170" y2="142" stroke="#e11d48" stroke-width="2"/>
+            <line x1="175" y1="128" x2="175" y2="142" stroke="#e11d48" stroke-width="2"/>
+            <line x1="180" y1="128" x2="180" y2="142" stroke="#e11d48" stroke-width="2"/>
+            <!-- النقاط والتسميات -->
+            <circle cx="40" cy="35" r="4" fill="#2563eb"/>
+            <circle cx="40" cy="135" r="4" fill="#2563eb"/>
+            <circle cx="130" cy="135" r="4" fill="#2563eb"/>
+            <circle cx="220" cy="35" r="4" fill="#2563eb"/>
+            <circle cx="220" cy="135" r="4" fill="#2563eb"/>
+            <text x="34" y="24" font-size="14" font-weight="bold" fill="#2563eb">A</text>
+            <text x="25" y="152" font-size="14" font-weight="bold" fill="#2563eb">B</text>
+            <text x="125" y="156" font-size="14" font-weight="bold" fill="#2563eb">D</text>
+            <text x="216" y="24" font-size="14" font-weight="bold" fill="#2563eb">E</text>
+            <text x="222" y="152" font-size="14" font-weight="bold" fill="#2563eb">C</text>
+          </svg>`
+      },
+      {
+        id: 7,
+        stage: 'mcq',
+        topic: 'المثلثات المتطابقة الضلعين',
+        text: 'أوجد قياس الزاوية <span class="ltr-math text-sky-300">m∠P</span> في الشكل المجاور:',
+        options: ['20°', '30°', '45°', '60°'],
+        correct: 1,
+        explanation: 'بما أن ∠P ≅ ∠M، فإن m∠P = (180° - 120°) ÷ 2 = 60° ÷ 2 = 30°.',
+        svg: `
+          <svg viewBox="0 0 260 155" class="w-full h-auto">
+            <polygon points="30,85 230,30 140,122" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.3"/>
+            <!-- أقواس الزوايا المتطابقة -->
+            <path d="M 54,78 A 25,25 0 0,1 51,92" fill="none" stroke="#e11d48" stroke-width="2.2"/>
+            <path d="M 207,36 A 25,25 0 0,0 212,48" fill="none" stroke="#e11d48" stroke-width="2.2"/>
+            <text x="122" y="108" font-size="14" font-weight="bold" fill="#0f172a">120°</text>
+            <text x="12" y="89" font-size="15" font-style="italic" font-weight="bold" fill="#0f172a">P</text>
+            <text x="235" y="33" font-size="15" font-style="italic" font-weight="bold" fill="#0f172a">M</text>
+            <text x="135" y="142" font-size="15" font-style="italic" font-weight="bold" fill="#0f172a">N</text>
+          </svg>`
+      },
+      {
+        id: 10,
+        stage: 'mcq',
+        topic: 'المضلعات المتطابقة',
+        text: 'في الشكل المجاور إذا كان <span class="ltr-math text-sky-300">ABCD ≅ WXYZ</span>، فإن الضلع المناظر للضلع <span class="ltr-math text-sky-300">CD</span> هو:',
+        options: ['<span class="ltr-math">YZ</span>', '<span class="ltr-math">ZW</span>', '<span class="ltr-math">XW</span>', '<span class="ltr-math">YX</span>'],
+        correct: 0,
+        explanation: 'من عبارة التطابق ABCD ≅ WXYZ أو من علامات التطابق (3 شرطات)، الضلع CD يناظر الضلع YZ.',
+        svg: `
+          <svg viewBox="0 0 280 165" class="w-full h-auto">
+            <!-- المضلع الأيسر WXYZ -->
+            <polygon points="65,25 32,80 45,122 98,138" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <text x="60" y="18" font-size="13" font-style="italic" font-weight="bold" fill="#0f172a">Z</text>
+            <text x="15" y="85" font-size="13" font-style="italic" font-weight="bold" fill="#0f172a">Y</text>
+            <text x="30" y="138" font-size="13" font-style="italic" font-weight="bold" fill="#0f172a">X</text>
+            <text x="102" y="150" font-size="13" font-style="italic" font-weight="bold" fill="#0f172a">W</text>
+            <!-- علامات أضلاع WXYZ -->
+            <line x1="33" y1="103" x2="43" y2="100" stroke="#e11d48" stroke-width="2"/>
+            <line x1="70" y1="125" x2="67" y2="135" stroke="#e11d48" stroke-width="2"/>
+            <line x1="75" y1="127" x2="72" y2="137" stroke="#e11d48" stroke-width="2"/>
+            <!-- 3 شرطات على YZ -->
+            <line x1="42" y1="50" x2="51" y2="55" stroke="#e11d48" stroke-width="2"/>
+            <line x1="45" y1="45" x2="54" y2="50" stroke="#e11d48" stroke-width="2"/>
+            <line x1="48" y1="40" x2="57" y2="45" stroke="#e11d48" stroke-width="2"/>
+
+            <!-- المضلع الأيمن ABCD -->
+            <polygon points="168,45 212,45 252,102 135,102" fill="rgba(16,185,129,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <text x="155" y="38" font-size="13" font-style="italic" font-weight="bold" fill="#0f172a">B</text>
+            <text x="215" y="38" font-size="13" font-style="italic" font-weight="bold" fill="#0f172a">C</text>
+            <text x="256" y="108" font-size="13" font-style="italic" font-weight="bold" fill="#0f172a">D</text>
+            <text x="120" y="108" font-size="13" font-style="italic" font-weight="bold" fill="#0f172a">A</text>
+            <!-- علامات أضلاع ABCD -->
+            <line x1="190" y1="39" x2="190" y2="51" stroke="#e11d48" stroke-width="2"/>
+            <line x1="145" y1="71" x2="155" y2="76" stroke="#e11d48" stroke-width="2"/>
+            <line x1="148" y1="66" x2="158" y2="71" stroke="#e11d48" stroke-width="2"/>
+            <!-- 3 شرطات على CD -->
+            <line x1="226" y1="71" x2="235" y2="66" stroke="#e11d48" stroke-width="2"/>
+            <line x1="229" y1="76" x2="238" y2="71" stroke="#e11d48" stroke-width="2"/>
+            <line x1="232" y1="81" x2="241" y2="76" stroke="#e11d48" stroke-width="2"/>
+          </svg>`
+      },
+      {
+        id: 11,
+        stage: 'mcq',
+        topic: 'نظرية الزاوية الثالثة',
+        text: 'أوجد قيمة <span class="ltr-math text-sky-300">x</span> في الشكل المجاور:',
+        options: ['20', '40', '60', '80'],
+        correct: 1,
+        explanation: 'بما أن زاويتين في △ABC تطابقان زاويتين في △FGH، فإن ∠G ≅ ∠C، أي أن 2x = 80 ← x = 40.',
+        svg: `
+          <svg viewBox="0 0 270 155" class="w-full h-auto">
+            <!-- مثلث ABC -->
+            <polygon points="35,40 35,120 140,120" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <polyline points="35,107 48,107 48,120" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <path d="M 35,58 A 18,18 0 0,0 50,51" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <text x="90" y="113" font-size="13" font-weight="bold" fill="#0f172a">80°</text>
+            <text x="25" y="32" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">B</text>
+            <text x="23" y="136" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">A</text>
+            <text x="142" y="136" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">C</text>
+
+            <!-- مثلث FGH -->
+            <polygon points="115,40 235,40 235,120" fill="rgba(16,185,129,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <polyline points="222,40 222,53 235,53" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <path d="M 220,109 A 18,18 0 0,1 235,102" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <text x="148" y="60" font-size="13" font-weight="bold" fill="#b45309">(2x)°</text>
+            <text x="102" y="33" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">G</text>
+            <text x="235" y="33" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">F</text>
+            <text x="238" y="136" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">H</text>
+          </svg>`
+      },
+      {
+        id: 12,
+        stage: 'mcq',
+        topic: 'خصائص المثلثات المتطابقة',
+        text: 'في الشكل المجاور إذا كان <span class="ltr-math text-sky-300">△RSV ≅ △TVS</span>، فأوجد قيمة <span class="ltr-math text-sky-300">y</span>:',
+        options: ['11.5', '12.5', '13', '24'],
+        correct: 1,
+        explanation: 'من تطابق المثلثين يكون RS = TV، أي أن: 2y - 1 = 24 ← 2y = 25 ← y = 12.5.',
+        svg: `
+          <svg viewBox="0 0 280 140" class="w-full h-auto">
+            <!-- مثلث RSV -->
+            <polygon points="25,65 135,65 135,98" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <!-- مثلث TVS -->
+            <polygon points="135,65 250,98 135,98" fill="rgba(16,185,129,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <!-- زاوية قائمة -->
+            <polyline points="125,65 125,75 135,75" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <!-- التسميات والأطوال -->
+            <text x="8" y="68" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">R</text>
+            <text x="131" y="55" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">S</text>
+            <text x="131" y="116" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">V</text>
+            <text x="255" y="102" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">T</text>
+            <text x="60" y="57" font-size="13" font-weight="bold" fill="#b45309">2y - 1</text>
+            <text x="185" y="74" font-size="13" font-weight="bold" fill="#0f172a">24.5</text>
+            <text x="185" y="114" font-size="13" font-weight="bold" fill="#0f172a">24</text>
+            <text x="95" y="104" font-size="12" font-weight="bold" fill="#0f172a">78°</text>
+          </svg>`
+      },
+      {
+        id: 13,
+        stage: 'mcq',
+        topic: 'تصنيف المثلثات وفق زواياها',
+        text: 'صنّف المثلث المجاور وفقاً لقياسات زواياه:',
+        options: ['حاد الزوايا', 'منفرج الزاوية', 'متطابق الزوايا', 'قائم الزاوية'],
+        correct: 1,
+        explanation: 'يحتوي المثلث على زاوية قياسها 142° (أكبر من 90° وأقل من 180°)، لذا فهو مثلث منفرج الزاوية.',
+        svg: `
+          <svg viewBox="0 0 270 140" class="w-full h-auto">
+            <polygon points="20,25 125,112 250,112" fill="rgba(245,158,11,0.14)" stroke="#0284c7" stroke-width="2.4"/>
+            <text x="72" y="56" font-size="14" font-weight="bold" fill="#0f172a">13°</text>
+            <text x="128" y="104" font-size="14" font-weight="bold" fill="#e11d48">142°</text>
+            <text x="190" y="104" font-size="14" font-weight="bold" fill="#0f172a">25°</text>
+          </svg>`
+      },
+      {
+        id: 14,
+        stage: 'mcq',
+        topic: 'تصنيف المثلثات وفق زواياها',
+        text: 'صنّف المثلث <span class="ltr-math text-sky-300">△FGH</span> المجاور وفقاً لقياسات زواياه:',
+        options: ['حاد الزوايا', 'منفرج الزاوية', 'متطابق الزوايا', 'قائم الزاوية'],
+        correct: 0,
+        explanation: 'قياس الزاوية الثالثة ∠F = 180° - (45° + 56°) = 79°، وجميع زواياه أقل من 90°، لذا فهو حاد الزوايا.',
+        svg: `
+          <svg viewBox="0 0 260 165" class="w-full h-auto">
+            <polygon points="135,32 45,130 220,118" fill="rgba(16,185,129,0.14)" stroke="#0284c7" stroke-width="2.4"/>
+            <text x="130" y="23" font-size="15" font-style="italic" font-weight="bold" fill="#0f172a">F</text>
+            <text x="26" y="138" font-size="15" font-style="italic" font-weight="bold" fill="#0f172a">G</text>
+            <text x="226" y="125" font-size="15" font-style="italic" font-weight="bold" fill="#0f172a">H</text>
+            <text x="64" y="120" font-size="14" font-weight="bold" fill="#0f172a">45°</text>
+            <text x="176" y="110" font-size="14" font-weight="bold" fill="#0f172a">56°</text>
+          </svg>`
+      },
+      {
+        id: 15,
+        stage: 'mcq',
+        topic: 'تصنيف المثلثات وفق أضلاعها',
+        text: 'صنّف المثلث <span class="ltr-math text-sky-300">△ABD</span> في الشكل المجاور وفقاً لأضلاعه:',
+        options: ['متطابق الضلعين', 'مختلف الأضلاع', 'قائم الزاوية', 'متطابق الأضلاع'],
+        correct: 0,
+        explanation: 'علامتا التطابق على الضلعين AB و AD تدلان على أن AB ≅ AD، إذن △ABD متطابق الضلعين.',
+        svg: `
+          <svg viewBox="0 0 240 190" class="w-full h-auto">
+            <polygon points="120,22 45,120 120,165 195,120" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <line x1="120" y1="22" x2="120" y2="165" stroke="#0284c7" stroke-width="2"/>
+            <line x1="45" y1="120" x2="195" y2="120" stroke="#0284c7" stroke-width="2"/>
+            <!-- زاوية قائمة -->
+            <polyline points="120,107 133,107 133,120" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <!-- علامات التطابق -->
+            <line x1="76" y1="67" x2="88" y2="75" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="164" y1="67" x2="152" y2="75" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="76" y1="147" x2="84" y2="136" stroke="#e11d48" stroke-width="2"/>
+            <line x1="81" y1="150" x2="89" y2="139" stroke="#e11d48" stroke-width="2"/>
+            <line x1="164" y1="147" x2="156" y2="136" stroke="#e11d48" stroke-width="2"/>
+            <line x1="159" y1="150" x2="151" y2="139" stroke="#e11d48" stroke-width="2"/>
+            <!-- الرؤوس -->
+            <text x="115" y="16" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">A</text>
+            <text x="27" y="124" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">B</text>
+            <text x="103" y="113" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">C</text>
+            <text x="200" y="124" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">D</text>
+            <text x="115" y="182" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">E</text>
+          </svg>`
+      },
+      {
+        id: 16,
+        stage: 'mcq',
+        topic: 'المثلثات المتطابقة الضلعين',
+        text: 'من خلال الشكل المجاور قيمة <span class="ltr-math text-sky-300">x</span> تساوي:',
+        options: ['1', '3', '4', '6'],
+        correct: 1,
+        explanation: 'بما أن EF ≅ FG فإن: 4x = 2x + 6 ← 2x = 6 ← x = 3.',
+        svg: `
+          <svg viewBox="0 0 270 140" class="w-full h-auto">
+            <polygon points="135,35 30,105 240,105" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.3"/>
+            <!-- علامات التطابق -->
+            <line x1="77" y1="64" x2="87" y2="76" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="193" y1="64" x2="183" y2="76" stroke="#e11d48" stroke-width="2.2"/>
+            <!-- الرؤوس والقياسات -->
+            <text x="130" y="25" font-size="15" font-style="italic" font-weight="bold" fill="#0f172a">F</text>
+            <text x="12" y="110" font-size="15" font-style="italic" font-weight="bold" fill="#0f172a">E</text>
+            <text x="245" y="110" font-size="15" font-style="italic" font-weight="bold" fill="#0f172a">G</text>
+            <text x="64" y="55" font-size="14" font-weight="bold" fill="#b45309">4x</text>
+            <text x="186" y="55" font-size="14" font-weight="bold" fill="#b45309">2x + 6</text>
+            <text x="128" y="126" font-size="14" font-weight="bold" fill="#0f172a">14</text>
+          </svg>`
+      },
+      {
+        id: 17,
+        stage: 'mcq',
+        topic: 'المثلثات والبرهان الإحداثي',
+        text: 'إذا كانت إحداثيات النقطة <span class="ltr-math text-sky-300">J(0, 0)</span> وإحداثيات <span class="ltr-math text-sky-300">K(2a, 2b)</span>، فأوجد إحداثيات <span class="ltr-math text-sky-300">L</span> التي تجعل <span class="ltr-math text-sky-300">△JKL</span> قائم الزاوية في <span class="ltr-math text-sky-300">L</span>:',
+        options: [
+          '<span class="ltr-math">(2a, 0)</span>',
+          '<span class="ltr-math">(a, b)</span>',
+          '<span class="ltr-math">(2a, b)</span>',
+          '<span class="ltr-math">(0, b)</span>'
+        ],
+        correct: 0,
+        explanation: 'لتكوين زاوية قائمة عند L على محور x أسفل النقطة K(2a, 2b)، يكون الإحداثي السيني 2a والصادي 0، أي (2a, 0).',
+        svg: `
+          <svg viewBox="0 0 250 175" class="w-full h-auto">
+            <!-- المحاور -->
+            <line x1="30" y1="140" x2="225" y2="140" stroke="#64748b" stroke-width="2"/>
+            <line x1="55" y1="160" x2="55" y2="20" stroke="#64748b" stroke-width="2"/>
+            <!-- المثلث القائم -->
+            <polygon points="55,140 185,140 185,45" fill="rgba(56,189,248,0.18)" stroke="#0284c7" stroke-width="2.4"/>
+            <polyline points="172,140 172,127 185,127" fill="none" stroke="#e11d48" stroke-width="2"/>
+            <circle cx="55" cy="140" r="4" fill="#0f172a"/>
+            <circle cx="185" cy="45" r="4" fill="#0f172a"/>
+            <circle cx="185" cy="140" r="4.5" fill="#e11d48"/>
+            <text x="15" y="156" font-size="12" font-weight="bold" fill="#0f172a">J(0,0)</text>
+            <text x="165" y="34" font-size="12" font-weight="bold" fill="#0f172a">K(2a, 2b)</text>
+            <text x="172" y="158" font-size="13" font-weight="bold" fill="#e11d48">L(?, ?)</text>
+          </svg>`
+      },
+      {
+        id: 18,
+        stage: 'mcq',
+        topic: 'المثلثات والبرهان الإحداثي',
+        text: 'إذا كان <span class="ltr-math text-sky-300">△FGH ≅ △FDC</span> في الشكل المجاور، فإن إحداثي النقطة <span class="ltr-math text-sky-300">F</span> هو:',
+        options: [
+          '<span class="ltr-math">(a, 0)</span>',
+          '<span class="ltr-math">(a/2, 0)</span>',
+          '<span class="ltr-math">(a, b)</span>',
+          '<span class="ltr-math">(0, b/2)</span>'
+        ],
+        correct: 3,
+        explanation: 'تقع النقطة F على محور y (إذن x = 0) في منتصف الارتفاع b تماماً، لذا إحداثياتها (0, b/2).',
+        svg: `
+          <svg viewBox="0 0 260 175" class="w-full h-auto">
+            <!-- المحاور -->
+            <line x1="25" y1="135" x2="235" y2="135" stroke="#475569" stroke-width="2"/>
+            <line x1="130" y1="160" x2="130" y2="18" stroke="#475569" stroke-width="2"/>
+            <!-- المثلثان -->
+            <polygon points="65,55 65,135 130,95" fill="rgba(56,189,248,0.16)" stroke="#0284c7" stroke-width="2.2"/>
+            <polygon points="195,55 195,135 130,95" fill="rgba(16,185,129,0.16)" stroke="#0284c7" stroke-width="2.2"/>
+            <circle cx="130" cy="95" r="4.5" fill="#e11d48"/>
+            <text x="18" y="48" font-size="12" font-weight="bold" fill="#0f172a">D(-a, b)</text>
+            <text x="15" y="152" font-size="12" font-weight="bold" fill="#0f172a">C(-a, 0)</text>
+            <text x="192" y="48" font-size="12" font-weight="bold" fill="#0f172a">G(a, b)</text>
+            <text x="195" y="152" font-size="12" font-weight="bold" fill="#0f172a">H(a, 0)</text>
+            <text x="138" y="88" font-size="13" font-weight="bold" fill="#e11d48">F</text>
+            <text x="116" y="152" font-size="12" font-weight="bold" fill="#475569">O</text>
+          </svg>`
+      },
+      {
+        id: 19,
+        stage: 'mcq',
+        topic: 'المثلثات والبرهان الإحداثي',
+        text: 'أوجد إحداثيات النقطة <span class="ltr-math text-sky-300">H</span> في المثلث المتطابق الضلعين المجاور علماً أن <span class="ltr-math text-sky-300">D(4b, 0)</span>:',
+        options: [
+          '<span class="ltr-math">(0, 0)</span>',
+          '<span class="ltr-math">(4b, 0)</span>',
+          '<span class="ltr-math">(2b, c)</span>',
+          '<span class="ltr-math">(0, c)</span>'
+        ],
+        correct: 2,
+        explanation: 'بما أن المثلث متطابق الضلعين وقاعدته من (0,0) إلى (4b,0)، فإن رأس المثلث H يقع في المنتصف أفقياً عند 2b وعلى ارتفاع c، أي (2b, c).',
+        svg: `
+          <svg viewBox="0 0 260 175" class="w-full h-auto">
+            <line x1="25" y1="135" x2="235" y2="135" stroke="#475569" stroke-width="2"/>
+            <line x1="55" y1="160" x2="55" y2="20" stroke="#475569" stroke-width="2"/>
+            <polygon points="55,135 195,135 125,45" fill="rgba(56,189,248,0.16)" stroke="#0284c7" stroke-width="2.4"/>
+            <!-- علامات التطابق -->
+            <line x1="84" y1="86" x2="96" y2="94" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="166" y1="86" x2="154" y2="94" stroke="#e11d48" stroke-width="2.2"/>
+            <text x="102" y="34" font-size="13" font-weight="bold" fill="#e11d48">H(?, c)</text>
+            <text x="12" y="126" font-size="12" font-weight="bold" fill="#0f172a">N(0, 0)</text>
+            <text x="188" y="126" font-size="12" font-weight="bold" fill="#0f172a">D(4b, 0)</text>
+          </svg>`
+      },
+      {
+        id: 20,
+        stage: 'mcq',
+        topic: 'تطابق المثلثات القائمة',
+        text: 'في الشكل المجاور طول الضلع <span class="ltr-math text-sky-300">CF</span> يساوي:',
+        options: ['3', '4', '5', 'المعلومات غير كافية'],
+        correct: 2,
+        explanation: 'يتطابق المثلثان △GBC و △FAC بـ ASA (زاوية قائمة، ضلع 3cm، وزاويتان متقابلتان بالرأس عند C)، إذن CF = CG = 5.',
+        svg: `
+          <svg viewBox="0 0 260 170" class="w-full h-auto">
+            <!-- المثلث الأيسر GBC -->
+            <polygon points="45,55 82,132 135,88" fill="rgba(56,189,248,0.14)" stroke="#1e293b" stroke-width="2.2"/>
+            <!-- المثلث الأيمن FAC -->
+            <polygon points="188,44 225,121 135,88" fill="rgba(16,185,129,0.14)" stroke="#1e293b" stroke-width="2.2"/>
+            <!-- زوايا قائمة -->
+            <polyline points="76,120 88,114 94,126" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+            <polyline points="176,50 182,62 194,56" fill="none" stroke="#0f172a" stroke-width="1.8"/>
+            <!-- علامات التطابق -->
+            <line x1="105" y1="105" x2="112" y2="115" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="158" y1="61" x2="165" y2="71" stroke="#e11d48" stroke-width="2.2"/>
+            <!-- النقاط والتسميات -->
+            <circle cx="45" cy="55" r="4" fill="#3b82f6"/>
+            <circle cx="82" cy="132" r="4" fill="#3b82f6"/>
+            <circle cx="135" cy="88" r="4" fill="#0f172a"/>
+            <circle cx="188" cy="44" r="4" fill="#3b82f6"/>
+            <circle cx="225" cy="121" r="4" fill="#3b82f6"/>
+            <text x="38" y="45" font-size="13" font-weight="bold" fill="#2563eb">G</text>
+            <text x="72" y="150" font-size="13" font-weight="bold" fill="#2563eb">B</text>
+            <text x="131" y="75" font-size="13" font-weight="bold" fill="#0f172a">C</text>
+            <text x="188" y="34" font-size="13" font-weight="bold" fill="#2563eb">A</text>
+            <text x="232" y="128" font-size="13" font-weight="bold" fill="#2563eb">F</text>
+            <!-- الأطوال -->
+            <text x="86" y="65" font-size="12" font-weight="bold" fill="#0f172a">5cm</text>
+            <text x="35" y="102" font-size="12" font-weight="bold" fill="#0f172a">4cm</text>
+            <text x="108" y="128" font-size="12" font-weight="bold" fill="#0f172a">3cm</text>
+          </svg>`
+      }
+    ];
+
+    /* أسئلة المرحلة الثانية: صح أو خطأ */
+    const tfQuestions = [
+      {
+        id: 101,
+        stage: 'tf',
+        topic: 'خصائص زوايا المثلث',
+        text: 'أكبر عدد من الزوايا الحادة التي يمكن أن يحتوي عليها المثلث هو زاويتان (2) على الأكثر.',
+        options: ['صح ✓', 'خطأ ✗'],
+        correct: 1,
+        explanation: 'عبارة خاطئة! المثلث الحاد الزوايا يحتوي على 3 زوايا حادة (مثل المثلث المتطابق الأضلاع: 60°، 60°، 60°).',
+        svg: `
+          <svg viewBox="0 0 240 160" class="w-full h-auto">
+            <polygon points="120,25 45,135 195,135" fill="rgba(56,189,248,0.14)" stroke="#0284c7" stroke-width="2.4"/>
+            <text x="108" y="60" font-size="13" font-weight="bold" fill="#0f172a">60°</text>
+            <text x="64" y="126" font-size="13" font-weight="bold" fill="#0f172a">60°</text>
+            <text x="155" y="126" font-size="13" font-weight="bold" fill="#0f172a">60°</text>
+          </svg>`
+      },
+      {
+        id: 102,
+        stage: 'tf',
+        topic: 'مسلمات ونظريات التطابق',
+        text: 'في الشكل المجاور <span class="ltr-math text-sky-300">△BAE ≅ △BCD</span> حسب نظرية <span class="ltr-math text-sky-300">AAS</span>.',
+        options: ['صح ✓', 'خطأ ✗'],
+        correct: 1,
+        explanation: 'عبارة خاطئة! الضلع AB ≅ CB محصور بين الزاويتين المتطابقتين (∠A ≅ ∠C و ∠ABE ≅ ∠CBD)، لذا التطابق بمسلمة ASA وليس AAS.',
+        svg: `
+          <svg viewBox="0 0 260 155" class="w-full h-auto">
+            <rect x="40" y="35" width="180" height="90" fill="rgba(56,189,248,0.08)" stroke="#0284c7" stroke-width="2.2"/>
+            <line x1="130" y1="35" x2="40" y2="125" stroke="#0284c7" stroke-width="2.2"/>
+            <line x1="130" y1="35" x2="220" y2="125" stroke="#0284c7" stroke-width="2.2"/>
+            <!-- زوايا قائمة -->
+            <polyline points="40,48 53,48 53,35" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <polyline points="207,35 207,48 220,48" fill="none" stroke="#e11d48" stroke-width="1.8"/>
+            <!-- علامات التطابق على AB و BC -->
+            <line x1="85" y1="28" x2="85" y2="42" stroke="#0284c7" stroke-width="2.2"/>
+            <line x1="175" y1="28" x2="175" y2="42" stroke="#0284c7" stroke-width="2.2"/>
+            <!-- أقواس عند B -->
+            <path d="M 112,35 A 18,18 0 0,0 117,48" fill="none" stroke="#e11d48" stroke-width="2"/>
+            <path d="M 143,48 A 18,18 0 0,0 148,35" fill="none" stroke="#e11d48" stroke-width="2"/>
+            <!-- الرؤوس -->
+            <text x="26" y="30" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">A</text>
+            <text x="125" y="26" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">B</text>
+            <text x="224" y="30" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">C</text>
+            <text x="26" y="142" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">E</text>
+            <text x="224" y="142" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">D</text>
+          </svg>`
+      },
+      {
+        id: 103,
+        stage: 'tf',
+        topic: 'حالات التطابق',
+        text: 'يمكن إثبات تطابق مثلثين بتطابق زواياهما الثلاث (<span class="ltr-math text-sky-300">AAA</span>).',
+        options: ['صح ✓', 'خطأ ✗'],
+        correct: 1,
+        explanation: 'عبارة خاطئة! تطابق الزوايا الثلاث (AAA) يثبت تشابه المثلثين فقط ولا يضمن تساوي أطوال الأضلاع.',
+        svg: `
+          <svg viewBox="0 0 260 150" class="w-full h-auto">
+            <polygon points="55,35 20,120 90,120" fill="rgba(239,68,68,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <polygon points="185,18 125,130 245,130" fill="rgba(239,68,68,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <text x="45" y="95" font-size="12" font-weight="bold" fill="#e11d48">AAA</text>
+            <text x="172" y="95" font-size="14" font-weight="bold" fill="#e11d48">AAA</text>
+          </svg>`
+      },
+      {
+        id: 104,
+        stage: 'tf',
+        topic: 'مسلمات التطابق',
+        text: 'يمكن إثبات تطابق مثلثين بتطابق أضلاعهما الثلاث (<span class="ltr-math text-sky-300">SSS</span>).',
+        options: ['صح ✓', 'خطأ ✗'],
+        correct: 0,
+        explanation: 'عبارة صحيحة! وفق مسلمة SSS: إذا تطابقت أضلاع مثلث مع الأضلاع المناظرة لها في مثلث آخر فإن المثلثين متطابقان.',
+        svg: `
+          <svg viewBox="0 0 260 150" class="w-full h-auto">
+            <polygon points="65,30 25,120 105,120" fill="rgba(16,185,129,0.14)" stroke="#0284c7" stroke-width="2.2"/>
+            <polygon points="195,30 155,120 235,120" fill="rgba(16,185,129,0.14)" stroke="#0284c7" stroke-width="2.2"/>
+            <text x="53" y="95" font-size="13" font-weight="bold" fill="#059669">SSS</text>
+            <text x="183" y="95" font-size="13" font-weight="bold" fill="#059669">SSS</text>
+          </svg>`
+      },
+      {
+        id: 105,
+        stage: 'tf',
+        topic: 'المثلث المتطابق الضلعين',
+        text: 'إذا تطابق ضلعان في المثلث فإن الزاويتين المقابلتين لهما متكاملتان.',
+        options: ['صح ✓', 'خطأ ✗'],
+        correct: 1,
+        explanation: 'عبارة خاطئة! إذا تطابق ضلعان في مثلث فإن الزاويتين المقابلتين لهما متطابقتان (وليس متكاملتين).',
+        svg: `
+          <svg viewBox="0 0 240 155" class="w-full h-auto">
+            <polygon points="120,25 50,130 190,130" fill="rgba(56,189,248,0.14)" stroke="#0284c7" stroke-width="2.3"/>
+            <line x1="80" y1="74" x2="92" y2="82" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="160" y1="74" x2="148" y2="82" stroke="#e11d48" stroke-width="2.2"/>
+            <path d="M 68,130 A 18,18 0 0,0 60,115" fill="none" stroke="#e11d48" stroke-width="2"/>
+            <path d="M 180,115 A 18,18 0 0,0 172,130" fill="none" stroke="#e11d48" stroke-width="2"/>
+          </svg>`
+      },
+      {
+        id: 106,
+        stage: 'tf',
+        topic: 'المثلث المتطابق الأضلاع',
+        text: 'المثلث المتطابق الأضلاع متطابق الزوايا (وقياس كل زاوية فيه <span class="ltr-math text-sky-300">60°</span>).',
+        options: ['صح ✓', 'خطأ ✗'],
+        correct: 0,
+        explanation: 'عبارة صحيحة! يكون المثلث متطابق الأضلاع إذا وفقط إذا كان متطابق الزوايا.',
+        svg: `
+          <svg viewBox="0 0 240 155" class="w-full h-auto">
+            <polygon points="120,25 50,130 190,130" fill="rgba(16,185,129,0.14)" stroke="#0284c7" stroke-width="2.3"/>
+            <line x1="80" y1="74" x2="92" y2="82" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="160" y1="74" x2="148" y2="82" stroke="#e11d48" stroke-width="2.2"/>
+            <line x1="120" y1="123" x2="120" y2="137" stroke="#e11d48" stroke-width="2.2"/>
+          </svg>`
+      },
+      {
+        id: 107,
+        stage: 'tf',
+        topic: 'نظرية الزاوية الثالثة',
+        text: 'إذا تطابقت زاويتان في مثلث مع نظائرهما في مثلث آخر فإن الزاوية الثالثة في المثلث الأول تطابق الزاوية الثالثة في المثلث الآخر.',
+        options: ['صح ✓', 'خطأ ✗'],
+        correct: 0,
+        explanation: 'عبارة صحيحة! هذا هو نص نظرية الزاوية الثالثة.',
+        svg: `
+          <svg viewBox="0 0 260 145" class="w-full h-auto">
+            <polygon points="65,25 25,115 105,115" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <polygon points="195,25 155,115 235,115" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <text x="61" y="55" font-size="14" font-weight="bold" fill="#e11d48">?</text>
+            <text x="191" y="55" font-size="14" font-weight="bold" fill="#e11d48">?</text>
+          </svg>`
+      },
+      {
+        id: 108,
+        stage: 'tf',
+        topic: 'حالات التطابق',
+        text: 'تطابق ضلعين وزاوية غير محصورة بينهما (<span class="ltr-math text-sky-300">SSA</span>) لا يكفي لإثبات أن المثلثين متطابقين.',
+        options: ['صح ✓', 'خطأ ✗'],
+        correct: 0,
+        explanation: 'عبارة صحيحة! الحالة SSA ليست حالة تطابق عامة (باستثناء حالة وتر وساق HL في المثلث القائم).',
+        svg: `
+          <svg viewBox="0 0 240 145" class="w-full h-auto">
+            <polygon points="60,30 30,115 190,115" fill="rgba(245,158,11,0.14)" stroke="#0284c7" stroke-width="2.2"/>
+            <line x1="60" y1="30" x2="115" y2="115" stroke="#e11d48" stroke-width="2" stroke-dasharray="4 3"/>
+            <text x="95" y="75" font-size="13" font-weight="bold" fill="#b45309">SSA ✗</text>
+          </svg>`
+      },
+      {
+        id: 109,
+        stage: 'tf',
+        topic: 'إثبات تطابق المثلثات',
+        text: 'في الشكل المجاور إذا كانت <span class="ltr-math text-sky-300">JL</span> تنصّف <span class="ltr-math text-sky-300">∠KLM</span>، فإن <span class="ltr-math text-sky-300">△JKL ≅ △JML</span>.',
+        options: ['صح ✓', 'خطأ ✗'],
+        correct: 0,
+        explanation: 'عبارة صحيحة! لدينا ∠K ≅ ∠M من الرسم، وتنصيف ∠KLM يعطي ∠KLJ ≅ ∠MLJ، والضلع JL مشترك، فيتطابقان بنظرية AAS.',
+        svg: `
+          <svg viewBox="0 0 260 155" class="w-full h-auto">
+            <polygon points="35,78 185,28 215,78 185,128" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.2"/>
+            <line x1="35" y1="78" x2="215" y2="78" stroke="#0284c7" stroke-width="2.2"/>
+            <!-- أقواس الزوايا K و M -->
+            <path d="M 171,33 A 15,15 0 0,0 193,41" fill="none" stroke="#e11d48" stroke-width="2"/>
+            <path d="M 193,115 A 15,15 0 0,0 171,123" fill="none" stroke="#e11d48" stroke-width="2"/>
+            <text x="18" y="82" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">J</text>
+            <text x="182" y="20" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">K</text>
+            <text x="222" y="82" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">L</text>
+            <text x="182" y="145" font-size="14" font-style="italic" font-weight="bold" fill="#0f172a">M</text>
+          </svg>`
+      },
+      {
+        id: 110,
+        stage: 'tf',
+        topic: 'تعريف الزاوية الخارجية',
+        text: 'تتشكل الزاوية الخارجية من أحد أضلاع المثلث وامتداد الضلع المجاور له.',
+        options: ['صح ✓', 'خطأ ✗'],
+        correct: 0,
+        explanation: 'عبارة صحيحة! هذا هو التعريف الدقيق للزاوية الخارجية للمثلث.',
+        svg: `
+          <svg viewBox="0 0 250 145" class="w-full h-auto">
+            <polygon points="40,110 115,35 165,110" fill="rgba(56,189,248,0.12)" stroke="#0284c7" stroke-width="2.3"/>
+            <line x1="165" y1="110" x2="225" y2="110" stroke="#e11d48" stroke-width="2.3"/>
+            <path d="M 155,95 A 18,18 0 0,1 183,110" fill="rgba(245,158,11,0.3)" stroke="#d97706" stroke-width="2"/>
+          </svg>`
+      }
+    ];
+
+    /* ==========================================================================
+       3. حالة اللعبة والمتغيرات
+       ========================================================================== */
+    let currentMode = 'mcq';
+    let activeQuestions = [];
+    let currentIndex = 0;
+    let score = 0;
+    let streak = 0;
+    let maxStreak = 0;
+    let correctCount = 0;
+    let lives = 3;
+    let answered = false;
+    let timerInterval = null;
+    let timeLeft = 45;
+    let mistakes = [];
+
+    /* ==========================================================================
+       4. منطق التحكم باللعبة
+       ========================================================================== */
+    function startGame(mode) {
+      playSound('click');
+      currentMode = mode;
+      if (mode === 'mcq') {
+        activeQuestions = [...mcqQuestions];
+      } else if (mode === 'tf') {
+        activeQuestions = [...tfQuestions];
+      } else {
+        activeQuestions = [...mcqQuestions, ...tfQuestions];
+      }
+
+      currentIndex = 0;
+      score = 0;
+      streak = 0;
+      maxStreak = 0;
+      correctCount = 0;
+      lives = 3;
+      mistakes = [];
+
+      document.getElementById('start-screen').classList.add('hidden');
+      document.getElementById('result-screen').classList.add('hidden');
+      document.getElementById('quiz-screen').classList.remove('hidden');
+      document.getElementById('hud-bar').classList.remove('hidden');
+      document.getElementById('home-btn').classList.remove('hidden');
+
+      updateHUD();
+      renderQuestion();
+    }
+
+    function restartCurrentMode() {
+      startGame(currentMode);
+    }
+
+    function goHome() {
+      playSound('click');
+      clearInterval(timerInterval);
+      document.getElementById('quiz-screen').classList.add('hidden');
+      document.getElementById('result-screen').classList.add('hidden');
+      document.getElementById('hud-bar').classList.add('hidden');
+      document.getElementById('home-btn').classList.add('hidden');
+      document.getElementById('start-screen').classList.remove('hidden');
+    }
+
+    function updateHUD() {
+      document.getElementById('score-display').textContent = score;
+      document.getElementById('streak-display').textContent = `${streak}x`;
+      const hearts = document.querySelectorAll('.heart');
+      hearts.forEach((h, idx) => {
+        if (idx < lives) {
+          h.style.opacity = '1';
+          h.style.transform = 'scale(1)';
+        } else {
+          h.style.opacity = '0.22';
+          h.style.transform = 'scale(0.8)';
+        }
+      });
+    }
+
+    function startTimer() {
+      clearInterval(timerInterval);
+      timeLeft = currentMode === 'tf' ? 25 : 45;
+      const timerEl = document.getElementById('timer-display');
+      timerEl.textContent = `${timeLeft}s`;
+      timerEl.classList.remove('text-rose-400');
+
+      timerInterval = setInterval(() => {
+        if (answered) return;
+        timeLeft--;
+        timerEl.textContent = `${timeLeft}s`;
+        if (timeLeft <= 10) {
+          timerEl.classList.add('text-rose-400');
+        }
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          handleAnswer(-1, true);
+        }
+      }, 1000);
+    }
+
+    function renderQuestion() {
+      answered = false;
+      const q = activeQuestions[currentIndex];
+      const total = activeQuestions.length;
+
+      // تحديث الشارات والتقدم
+      document.getElementById('stage-badge').textContent =
+        q.stage === 'mcq' ? 'المرحلة 1: اختيار من متعدد' : 'المرحلة 2: صح أم خطأ';
+      document.getElementById('question-counter').textContent = `السؤال ${currentIndex + 1} من ${total}`;
+      document.getElementById('progress-bar').style.width = `${((currentIndex + 1) / total) * 100}%`;
+
+      document.getElementById('topic-tag').textContent = q.topic;
+      document.getElementById('question-text').innerHTML = q.text;
+      document.getElementById('svg-container').innerHTML = q.svg;
+
+      // إخفاء صندوق التغذية الراجعة
+      const fbBox = document.getElementById('feedback-box');
+      fbBox.classList.add('hidden');
+
+      // بناء أزرار الخيارات
+      const grid = document.getElementById('options-grid');
+      grid.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn rounded-2xl p-3.5 sm:p-4 text-right flex items-center justify-between gap-3 cursor-pointer';
+        btn.onclick = () => handleAnswer(idx, false);
+
+        const badge = q.stage === 'mcq'
+          ? `<span class="w-8 h-8 rounded-xl bg-slate-700/90 text-sky-300 font-black text-sm flex items-center justify-center shrink-0">${letters[idx]}</span>`
+          : '';
+
+        btn.innerHTML = `
+          <span class="text-sm sm:text-base font-bold text-slate-100">${opt}</span>
+          ${badge}
+        `;
+        grid.appendChild(btn);
+      });
+
+      startTimer();
+    }
+
+    function handleAnswer(selectedIndex, isTimeout) {
+      if (answered) return;
+      answered = true;
+      clearInterval(timerInterval);
+
+      const q = activeQuestions[currentIndex];
+      const buttons = document.getElementById('options-grid').querySelectorAll('button');
+      buttons.forEach(b => (b.disabled = true));
+
+      const isCorrect = !isTimeout && selectedIndex === q.correct;
+
+      // تلوين الأزرار
+      if (buttons[q.correct]) {
+        buttons[q.correct].classList.add('option-correct');
+      }
+      if (!isCorrect && selectedIndex >= 0 && buttons[selectedIndex]) {
+        buttons[selectedIndex].classList.add('option-wrong');
+      }
+
+      const fbBox = document.getElementById('feedback-box');
+      const fbIcon = document.getElementById('feedback-icon');
+      const fbTitle = document.getElementById('feedback-title');
+      const fbExp = document.getElementById('feedback-explanation');
+
+      fbBox.classList.remove('hidden', 'bg-emerald-950/70', 'border-emerald-500/40', 'bg-rose-950/70', 'border-rose-500/40');
+
+      if (isCorrect) {
+        playSound('correct');
+        streak++;
+        if (streak > maxStreak) maxStreak = streak;
+        correctCount++;
+        const bonus = Math.min(streak * 20, 100) + Math.floor(timeLeft * 2);
+        score += 100 + bonus;
+
+        fbBox.classList.add('bg-emerald-950/70', 'border-emerald-500/40');
+        fbIcon.textContent = '✅';
+        fbTitle.textContent = `إجابة صحيحة! (+${100 + bonus} نقطة)`;
+        fbTitle.className = 'font-extrabold text-sm sm:text-base text-emerald-300';
+      } else {
+        playSound('wrong');
+        streak = 0;
+        lives = Math.max(0, lives - 1);
+        mistakes.push({
+          question: q.text,
+          correctAnswer: q.options[q.correct],
+          explanation: q.explanation
+        });
+
+        fbBox.classList.add('bg-rose-950/70', 'border-rose-500/40');
+        fbIcon.textContent = isTimeout ? '⏰' : '❌';
+        fbTitle.textContent = isTimeout ? 'انتهى الوقت!' : 'إجابة غير صحيحة';
+        fbTitle.className = 'font-extrabold text-sm sm:text-base text-rose-300';
+      }
+
+      fbExp.textContent = q.explanation;
+      updateHUD();
+
+      const nextBtn = document.getElementById('next-btn');
+      if (lives === 0 || currentIndex === activeQuestions.length - 1) {
+        nextBtn.textContent = 'عرض النتيجة 🏆';
+      } else {
+        nextBtn.textContent = 'التالي ←';
+      }
+    }
+
+    function nextQuestion() {
+      playSound('click');
+      if (lives === 0 || currentIndex >= activeQuestions.length - 1) {
+        showResults();
+      } else {
+        currentIndex++;
+        renderQuestion();
+      }
+    }
+
+    function showResults() {
+      clearInterval(timerInterval);
+      playSound('win');
+
+      document.getElementById('quiz-screen').classList.add('hidden');
+      document.getElementById('result-screen').classList.remove('hidden');
+
+      const totalAnswered = currentIndex + 1;
+      const accuracy = Math.round((correctCount / totalAnswered) * 100);
+
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('final-accuracy').textContent = `${accuracy}%`;
+      document.getElementById('final-streak').textContent = `${maxStreak}x`;
+      document.getElementById('final-correct').textContent = `${correctCount}/${totalAnswered}`;
+
+      const trophy = document.getElementById('result-trophy');
+      const title = document.getElementById('result-title');
+      const sub = document.getElementById('result-subtitle');
+
+      if (accuracy >= 85) {
+        trophy.textContent = '🏆';
+        title.textContent = 'أداء أسطوري! عبقري الهندسة';
+        sub.textContent = 'إتقان مذهل لمسلمات ونظريات تطابق المثلثات!';
+      } else if (accuracy >= 60) {
+        trophy.textContent = '🌟';
+        title.textContent = 'أحسنت! نتيجة رائعة';
+        sub.textContent = 'لديك فهم جيد جداً، راجع الأخطاء البسيطة لتصل للعلامة الكاملة.';
+      } else {
+        trophy.textContent = '💪';
+        title.textContent = 'محاولة جيدة! استمر بالتدرب';
+        sub.textContent = 'راجع القواعد أدناه وأعد التحدي لتحطيم رقمك القياسي.';
+      }
+
+      // عرض الأخطاء للمراجعة
+      const mistakesSec = document.getElementById('mistakes-section');
+      const mistakesList = document.getElementById('mistakes-list');
+      mistakesList.innerHTML = '';
+
+      if (mistakes.length > 0) {
+        mistakesSec.classList.remove('hidden');
+        mistakes.forEach((m, i) => {
+          const item = document.createElement('div');
+          item.className = 'p-3 rounded-xl bg-slate-800/80 border border-slate-700';
+          item.innerHTML = `
+            <div class="font-bold text-slate-200 mb-1">${i + 1}. ${m.question}</div>
+            <div class="text-emerald-400 font-bold mb-1">الإجابة الصحيحة: ${m.correctAnswer}</div>
+            <div class="text-slate-400 text-xs">${m.explanation}</div>
+          `;
+          mistakesList.appendChild(item);
+        });
+      } else {
+        mistakesSec.classList.add('hidden');
+      }
+    }
+  </script>
+</body>
+</html>
